@@ -16,8 +16,9 @@ can be traced back to the run that produced it.
 | [ebean-orm/ebean](https://github.com/ebean-orm/ebean) | [`project-ebean.yml`](.github/workflows/project-ebean.yml) | [codiqo.io/showcase/ebean](https://codiqo.io/showcase/ebean) |
 | [EsotericSoftware/kryo](https://github.com/EsotericSoftware/kryo) | [`project-kryo.yml`](.github/workflows/project-kryo.yml) | [codiqo.io/showcase/kryo](https://codiqo.io/showcase/kryo) |
 | [spring-projects/spring-kafka](https://github.com/spring-projects/spring-kafka) | [`project-spring-kafka.yml`](.github/workflows/project-spring-kafka.yml) | [codiqo.io/showcase/spring](https://codiqo.io/showcase/spring) |
+| [spring-projects/spring-ai](https://github.com/spring-projects/spring-ai) (on trial, dispatched by hand) | [`project-spring-ai.yml`](.github/workflows/project-spring-ai.yml) | [codiqo.io/showcase/spring](https://codiqo.io/showcase/spring) |
 
-**Contents** — [How a run works](#how-a-run-works) · [Run Codiqo on your own repository](#run-codiqo-on-your-own-repository) · [Add a project to this showcase](#add-a-project-to-this-showcase) · [Project notes: guava](#project-notes-guava) · [Project notes: ebean](#project-notes-ebean) · [Project notes: kryo](#project-notes-kryo) · [Project notes: spring-kafka](#project-notes-spring-kafka) · [Reusable workflow reference](#reusable-workflow-reference) · [What bounds a run](#what-bounds-a-run) · [Troubleshooting](#troubleshooting) · [Repository layout](#repository-layout) · [Contributor privacy](#contributor-privacy)
+**Contents** — [How a run works](#how-a-run-works) · [Run Codiqo on your own repository](#run-codiqo-on-your-own-repository) · [Add a project to this showcase](#add-a-project-to-this-showcase) · [Project notes: guava](#project-notes-guava) · [Project notes: ebean](#project-notes-ebean) · [Project notes: kryo](#project-notes-kryo) · [Project notes: spring-kafka](#project-notes-spring-kafka) · [Project notes: spring-ai](#project-notes-spring-ai) · [Reusable workflow reference](#reusable-workflow-reference) · [What bounds a run](#what-bounds-a-run) · [Troubleshooting](#troubleshooting) · [Repository layout](#repository-layout) · [Contributor privacy](#contributor-privacy)
 
 ---
 
@@ -129,7 +130,7 @@ project, `analyze-project.yml` holding everything they share — and change four
       showcase-slug: commons-lang          # the Codiqo organization's slug: its page under codiqo.io/showcase/
       project: commons-lang                # names this project's runs and logs; letters, digits and dashes
       jdks: |                              # every toolchain version the project asks for;
-        26                                 # the one running Maven goes last, and must be 25+
+        26                                 # the one running Maven goes last, and must be 21+
 ```
 
 ```yaml
@@ -140,10 +141,13 @@ project, `analyze-project.yml` holding everything they share — and change four
 Then:
 
 1. Create a Codiqo organization for the project, or reuse the one that holds its family (every Spring
-   project goes into `spring`), and add a key for it as a repository secret. The Codiqo project is the
-   one the build's own coordinates name; `project:` only names the workflow's runs and logs. A key
-   reaches its whole organization, so a key of its own keeps a mistake in one workflow away from
-   another organization's page, but not from a project that shares the organization.
+   project goes into `spring`), and add its key as a repository secret named after the project,
+   `CODIQO_API_KEY_<PROJECT>`. Every project reads a secret of its own, even one that holds the same
+   key as another project's in its organization (spring-ai's and spring-kafka's do), so one project's
+   key can be replaced without touching another's workflow. The Codiqo project is the one the build's
+   own coordinates name; `project:` only names the workflow's runs and logs. A key reaches its whole
+   organization, so a key of its own keeps a mistake in one workflow away from another organization's
+   page, but not from a project that shares the organization.
 2. Dispatch the workflow from the Actions tab with `max-commits-per-run: 1` and
    `ignore-coverage: true`. That proves the wiring in one build rather than a hundred.
 3. Confirm the analysis reports a **non-zero caller count**. Zero callers means the language server
@@ -234,6 +238,29 @@ The Gradle case, chosen for its contributors rather than its build.
   lands in that window cannot build here, and is excluded as a dependency resolution failure rather
   than scored as a broken build.
 
+## Project notes: spring-ai
+
+The large Maven case: a reactor of 184 modules. On trial, dispatched by hand, until a run on a hosted
+runner shows that a commit fits; the schedule follows that run. The figures below are from six local
+runs of one commit with the workflow's flags (`-T 4`, `-Xmx8g`).
+
+- **JDK 26, the default.** Spring AI compiles for release 17 and pins no toolchain, so one entry
+  covers the build, the tests and the language server.
+- **Copy-paste detection keeps identifiers** (`cpd-ignore-identifiers: false`). Matching renamed
+  identifiers needed 9 GB against the 8 GB heap and the run died; keeping them, it finished, using the
+  full 8 GB.
+- **Build cache off.** `.mvn/extensions.xml` enables `maven-build-cache-extension`, so the workflow
+  passes `-Dmaven.build.cache.enabled=false` in `maven-opts` (see [Troubleshooting](#troubleshooting)).
+- **Its surefire argLine is a lone `${surefireArgLine}`** that the project never defines.
+  `codiqo-maven-plugin` defines such a reference as empty before it appends its agents (codiqo#90);
+  before that, every test JVM died with "The forked VM terminated without properly saying goodbye".
+- **Two Bedrock tests depend on DNS.** `BedrockProxyChatModelTest`'s URL tests fail wherever the
+  resolver answers `::` as a host's IPv6 address (Cloudflare WARP does), in Spring AI's own build as
+  under Codiqo: its strict URL check reads that as an internal address. A hosted runner's resolver
+  does not.
+- **Model downloads in the tests.** `spring-ai-transformers` downloads its models from GitHub during
+  its tests, so that module's time follows the network: 62 to 438 seconds across the local runs.
+
 ## Reusable workflow reference
 
 `analyze-project.yml` exposes only what a project genuinely varies. Everything else is either showcase
@@ -319,6 +346,7 @@ secrets redacted before upload.
 ├── project-ebean.yml      another, needing nothing but a different JDK
 ├── project-kryo.yml       a small reactor with one module that recompiles another's sources
 ├── project-spring-kafka.yml  a Gradle build
+├── project-spring-ai.yml  a 184-module Maven reactor, on trial
 └── project-<project>.yml  ... one file per project, added the same way
 ```
 
