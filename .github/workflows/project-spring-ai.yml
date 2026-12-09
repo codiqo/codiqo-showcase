@@ -1,0 +1,65 @@
+# Spring AI — https://github.com/spring-projects/spring-ai
+#
+# On trial: dispatched by hand only, until a run on a hosted runner has shown that a commit fits.
+# The daily schedule and the README's project notes come with that run's figures.
+#
+# A Maven reactor of about 185 modules, compiled for release 17. It pins no toolchain, so the default
+# JDK 26 runs Maven, the tests and the language server.
+#
+# Engine options, from six local runs of one commit with this workflow's flags (Maven -T 4, -Xmx8g):
+#
+#   - cpd-ignore-identifiers off. With renamed identifiers matched, copy-paste detection needed 9 GB
+#     against the 8 GB heap and the run died; with them off it finished, using the full 8 GB.
+#   - The build cache off. .mvn/extensions.xml enables maven-build-cache-extension, which restores an
+#     unchanged module without running its tests. It must be a system property in maven-opts: the
+#     forked build does not inherit -D user properties.
+#
+# Its surefire argLine is a lone ${surefireArgLine} that the project never defines. codiqo-maven-plugin
+# defines such a reference as empty before it appends its agents (codiqo#90); before that, every test
+# JVM died with "The forked VM terminated without properly saying goodbye".
+#
+# Two BedrockProxyChatModelTest tests fail on a machine whose resolver answers :: as a host's IPv6
+# address (Cloudflare WARP does): Spring AI's strict URL check reads that as an internal address.
+# A hosted runner's resolver does not.
+#
+# The spring organization holds every Spring project, and a key reaches its whole organization, so
+# this reuses spring-kafka's key: a key of its own would not keep a mistake here off spring-kafka's
+# page.
+name: Spring AI
+
+on:
+  workflow_dispatch:
+    inputs:
+      max-commits-per-run:
+        description: 'Commits to analyse. Empty takes every pending commit; 1 is the cautious first-run value.'
+        required: false
+        type: string
+        default: '1'
+      commit-window:
+        description: 'How far back to look (ISO-8601 period)'
+        required: false
+        type: string
+        default: 'P3M'
+      ignore-coverage:
+        description: 'Skip tests — faster, but proves nothing about the coverage agent or the argLine'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    uses: ./.github/workflows/analyze-project.yml
+    with:
+      target-repo: spring-projects/spring-ai
+      showcase-slug: spring
+      project: spring-ai
+      commit-window: ${{ inputs.commit-window || 'P3M' }}
+      max-commits-per-run: ${{ inputs.max-commits-per-run }}
+      ignore-coverage: ${{ inputs.ignore-coverage || false }}
+      maven-opts: '-Xmx8g -Dmaven.build.cache.enabled=false'
+      cpd-ignore-identifiers: false
+    secrets:
+      CODIQO_API_KEY: ${{ secrets.CODIQO_API_KEY_SPRING_KAFKA }}
