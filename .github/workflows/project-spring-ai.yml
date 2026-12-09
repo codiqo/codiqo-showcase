@@ -1,7 +1,10 @@
 # Spring AI — https://github.com/spring-projects/spring-ai
 #
-# On trial: dispatched by hand only, until a run on a hosted runner has shown that a commit fits.
-# The daily schedule follows that run.
+# A commit takes about 28 minutes on a hosted runner (commit 1d323d8, 9 Dec 2026): build 2 min, about
+# 6,000 tests 8 min with coverage, then about 11 minutes before the language server starts, and the
+# analysis. The heap peaked at 7 of 8 GB, in diagnostics; copy-paste detection took 6 GB. A run of
+# 340 minutes covers about 11 commits, against 2 to 3 a day upstream, so the P3M backlog of about 220
+# commits takes about three weeks to drain.
 #
 # A Maven reactor of 184 modules, compiled for release 17. It pins no toolchain, so the default
 # JDK 26 runs Maven, the tests and the language server.
@@ -17,8 +20,8 @@
 #     maven-enforcer-plugin version, so Maven takes the newest release, and codiqo's time machine pins
 #     snapshots only. Today's 3.7.0 (26 Oct) fails Spring AI's own rule that an auto-configuration
 #     module's dependencies are all optional; upstream pinned 3.6.3 for that. The enforcer checks the
-#     project's conventions, not what is built or tested. The first trial run (b0ce8cd, 11 Sep) failed
-#     there and was recorded as a build failure.
+#     project's conventions, not what is built or tested. The first run (b0ce8cd, 11 Sep) failed there
+#     and was recorded as a build failure.
 #
 # Its surefire argLine is a lone ${surefireArgLine} that the project never defines. codiqo-maven-plugin
 # defines such a reference as empty before it appends its agents (codiqo#90); before that, every test
@@ -34,13 +37,16 @@
 name: Spring AI
 
 on:
+  schedule:
+    # Daily, offset from kryo's 02:11, guava's 03:17, ebean's 04:43 and spring-kafka's 05:53.
+    - cron: '29 7 * * *'
   workflow_dispatch:
     inputs:
       max-commits-per-run:
         description: 'Commits to analyse. Empty takes every pending commit; 1 is the cautious first-run value.'
         required: false
         type: string
-        default: '1'
+        default: ''
       commit-window:
         description: 'How far back to look (ISO-8601 period)'
         required: false

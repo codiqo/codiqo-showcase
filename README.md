@@ -16,7 +16,7 @@ can be traced back to the run that produced it.
 | [ebean-orm/ebean](https://github.com/ebean-orm/ebean) | [`project-ebean.yml`](.github/workflows/project-ebean.yml) | [codiqo.io/showcase/ebean](https://codiqo.io/showcase/ebean) |
 | [EsotericSoftware/kryo](https://github.com/EsotericSoftware/kryo) | [`project-kryo.yml`](.github/workflows/project-kryo.yml) | [codiqo.io/showcase/kryo](https://codiqo.io/showcase/kryo) |
 | [spring-projects/spring-kafka](https://github.com/spring-projects/spring-kafka) | [`project-spring-kafka.yml`](.github/workflows/project-spring-kafka.yml) | [codiqo.io/showcase/spring](https://codiqo.io/showcase/spring) |
-| [spring-projects/spring-ai](https://github.com/spring-projects/spring-ai) (on trial, dispatched by hand) | [`project-spring-ai.yml`](.github/workflows/project-spring-ai.yml) | [codiqo.io/showcase/spring](https://codiqo.io/showcase/spring) |
+| [spring-projects/spring-ai](https://github.com/spring-projects/spring-ai) | [`project-spring-ai.yml`](.github/workflows/project-spring-ai.yml) | [codiqo.io/showcase/spring](https://codiqo.io/showcase/spring) |
 
 **Contents** — [How a run works](#how-a-run-works) · [Run Codiqo on your own repository](#run-codiqo-on-your-own-repository) · [Add a project to this showcase](#add-a-project-to-this-showcase) · [Project notes: guava](#project-notes-guava) · [Project notes: ebean](#project-notes-ebean) · [Project notes: kryo](#project-notes-kryo) · [Project notes: spring-kafka](#project-notes-spring-kafka) · [Project notes: spring-ai](#project-notes-spring-ai) · [Reusable workflow reference](#reusable-workflow-reference) · [What bounds a run](#what-bounds-a-run) · [Troubleshooting](#troubleshooting) · [Repository layout](#repository-layout) · [Contributor privacy](#contributor-privacy)
 
@@ -240,22 +240,25 @@ The Gradle case, chosen for its contributors rather than its build.
 
 ## Project notes: spring-ai
 
-The large Maven case: a reactor of 184 modules. On trial, dispatched by hand, until a run on a hosted
-runner shows that a commit fits; the schedule follows that run. The figures below are from six local
-runs of one commit with the workflow's flags (`-T 4`, `-Xmx8g`).
+The large Maven case: a reactor of 184 modules.
 
+- **About 28 minutes a commit on a hosted runner** (`1d323d8`, measured 9 Dec 2026): the build in 2
+  minutes, 5,983 tests with coverage in 8 (64 % of lines covered), then about 11 minutes before the
+  language server starts, and the analysis. The heap peaked at 7 of 8 GB, in diagnostics. A 340-minute
+  run covers about 11 commits, against 2 to 3 a day upstream, so the `P3M` backlog of about 220
+  commits takes about three weeks to drain.
 - **JDK 26, the default.** Spring AI compiles for release 17 and pins no toolchain, so one entry
   covers the build, the tests and the language server.
-- **Copy-paste detection keeps identifiers** (`cpd-ignore-identifiers: false`). Matching renamed
-  identifiers needed 9 GB against the 8 GB heap and the run died; keeping them, it finished, using the
-  full 8 GB.
+- **Copy-paste detection keeps identifiers** (`cpd-ignore-identifiers: false`). In local runs,
+  matching renamed identifiers needed 9 GB against the 8 GB heap and the run died; keeping them, it
+  finished. On the hosted runner it took 6 GB in 2 seconds.
 - **Build cache off.** `.mvn/extensions.xml` enables `maven-build-cache-extension`, so the workflow
   passes `-Dmaven.build.cache.enabled=false` in `maven-opts` (see [Troubleshooting](#troubleshooting)).
 - **Enforcer skipped** (`-Denforcer.skip=true` in `maven-opts`). Until 31 Oct 2026 the POM names no
   `maven-enforcer-plugin` version, so Maven takes the newest release, and codiqo's time machine pins
   snapshots only. Today's 3.7.0, released 26 Oct, fails Spring AI's own rule that an
   auto-configuration module's dependencies are all optional; upstream pinned 3.6.3 for that reason.
-  The enforcer checks the project's conventions, not what is built or tested. The first trial run
+  The enforcer checks the project's conventions, not what is built or tested. The first run
   (`b0ce8cd`, 11 Sep) failed there and is recorded as a build failure.
 - **Its surefire argLine is a lone `${surefireArgLine}`** that the project never defines.
   `codiqo-maven-plugin` defines such a reference as empty before it appends its agents (codiqo#90);
@@ -263,9 +266,12 @@ runs of one commit with the workflow's flags (`-T 4`, `-Xmx8g`).
 - **Two Bedrock tests depend on DNS.** `BedrockProxyChatModelTest`'s URL tests fail wherever the
   resolver answers `::` as a host's IPv6 address (Cloudflare WARP does), in Spring AI's own build as
   under Codiqo: its strict URL check reads that as an internal address. A hosted runner's resolver
-  does not.
+  does not, and the one of them that exists at `1d323d8` passed there.
 - **Model downloads in the tests.** `spring-ai-transformers` downloads its models from GitHub during
   its tests, so that module's time follows the network: 62 to 438 seconds across the local runs.
+- **Spring Boot snapshots age out.** Spring AI builds against a Spring Boot snapshot, and the snapshot
+  repository keeps only recent ones, so for an older commit the time machine finds none from its date
+  and builds against the latest, as its fallback does.
 
 ## Reusable workflow reference
 
@@ -353,7 +359,7 @@ secrets redacted before upload.
 ├── project-ebean.yml      another, needing nothing but a different JDK
 ├── project-kryo.yml       a small reactor with one module that recompiles another's sources
 ├── project-spring-kafka.yml  a Gradle build
-├── project-spring-ai.yml  a 184-module Maven reactor, on trial
+├── project-spring-ai.yml  a 184-module Maven reactor
 └── project-<project>.yml  ... one file per project, added the same way
 ```
 
