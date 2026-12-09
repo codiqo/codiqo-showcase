@@ -13,6 +13,12 @@
 #   - The build cache off. .mvn/extensions.xml enables maven-build-cache-extension, which restores an
 #     unchanged module without running its tests. It must be a system property in maven-opts: the
 #     forked build does not inherit -D user properties.
+#   - The enforcer skipped, for the same reason a system property. Before 31 Oct 2026 the POM names no
+#     maven-enforcer-plugin version, so Maven takes the newest release, and codiqo's time machine pins
+#     snapshots only. Today's 3.7.0 (26 Oct) fails Spring AI's own rule that an auto-configuration
+#     module's dependencies are all optional; upstream pinned 3.6.3 for that. The enforcer checks the
+#     project's conventions, not what is built or tested. The first trial run (b0ce8cd, 11 Sep) failed
+#     there and was recorded as a build failure.
 #
 # Its surefire argLine is a lone ${surefireArgLine} that the project never defines. codiqo-maven-plugin
 # defines such a reference as empty before it appends its agents (codiqo#90); before that, every test
@@ -59,7 +65,7 @@ jobs:
       commit-window: ${{ inputs.commit-window || 'P3M' }}
       max-commits-per-run: ${{ inputs.max-commits-per-run }}
       ignore-coverage: ${{ inputs.ignore-coverage || false }}
-      maven-opts: '-Xmx8g -Dmaven.build.cache.enabled=false'
+      maven-opts: '-Xmx8g -Dmaven.build.cache.enabled=false -Denforcer.skip=true'
       cpd-ignore-identifiers: false
     secrets:
       CODIQO_API_KEY: ${{ secrets.CODIQO_API_KEY_SPRING_AI }}
