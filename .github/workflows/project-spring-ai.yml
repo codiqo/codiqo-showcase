@@ -1,9 +1,9 @@
 # Spring AI — https://github.com/spring-projects/spring-ai
 #
 # On trial: dispatched by hand only, until a run on a hosted runner has shown that a commit fits.
-# The daily schedule and the README's project notes come with that run's figures.
+# The daily schedule follows that run.
 #
-# A Maven reactor of about 185 modules, compiled for release 17. It pins no toolchain, so the default
+# A Maven reactor of 184 modules, compiled for release 17. It pins no toolchain, so the default
 # JDK 26 runs Maven, the tests and the language server.
 #
 # Engine options, from six local runs of one commit with this workflow's flags (Maven -T 4, -Xmx8g):
@@ -22,9 +22,9 @@
 # address (Cloudflare WARP does): Spring AI's strict URL check reads that as an internal address.
 # A hosted runner's resolver does not.
 #
-# The spring organization holds every Spring project, and a key reaches its whole organization, so
-# this reuses spring-kafka's key: a key of its own would not keep a mistake here off spring-kafka's
-# page.
+# Its key is its own secret, CODIQO_API_KEY_SPRING_AI, as every project's is, even though it holds
+# the same key as spring-kafka's: one project's key can then be replaced without touching another's
+# workflow. The key reaches the whole spring organization either way.
 name: Spring AI
 
 on:
@@ -62,4 +62,4 @@ jobs:
       maven-opts: '-Xmx8g -Dmaven.build.cache.enabled=false'
       cpd-ignore-identifiers: false
     secrets:
-      CODIQO_API_KEY: ${{ secrets.CODIQO_API_KEY_SPRING_KAFKA }}
+      CODIQO_API_KEY: ${{ secrets.CODIQO_API_KEY_SPRING_AI }}
