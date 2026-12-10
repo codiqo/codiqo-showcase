@@ -242,11 +242,12 @@ The Gradle case, chosen for its contributors rather than its build.
 
 The large Maven case: a reactor of 184 modules.
 
-- **About 28 minutes a commit on a hosted runner** (`1d323d8`, measured 9 Dec 2026): the build in 2
-  minutes, 5,983 tests with coverage in 8 (64 % of lines covered), then about 11 minutes before the
-  language server starts, and the analysis. The heap peaked at 7 of 8 GB, in diagnostics. A 340-minute
-  run covers about 11 commits, against 2 to 3 a day upstream, so the `P3M` backlog of about 220
-  commits takes about three weeks to drain.
+- **About 15 minutes a commit on a hosted runner** (`5ba0b5f`, measured 10 Dec 2026): the build in 2
+  minutes, 5,704 tests with coverage in 7, 45 seconds before the language server starts, and the
+  analysis in 5. The heap peaked at 7 of 8 GB, in diagnostics. A 340-minute run covers about 22
+  commits, against 2 to 3 a day upstream, so the `P3M` backlog of about 220 commits takes about two
+  weeks to drain. Until codiqo#94 the wait before the language server was about 11 minutes, and a
+  commit took about 28 (`1d323d8`, 9 Dec).
 - **JDK 26, the default.** Spring AI compiles for release 17 and pins no toolchain, so one entry
   covers the build, the tests and the language server.
 - **Copy-paste detection keeps identifiers** (`cpd-ignore-identifiers: false`). In local runs,

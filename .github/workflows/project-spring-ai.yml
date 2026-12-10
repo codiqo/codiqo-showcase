@@ -1,10 +1,11 @@
 # Spring AI — https://github.com/spring-projects/spring-ai
 #
-# A commit takes about 28 minutes on a hosted runner (commit 1d323d8, 9 Dec 2026): build 2 min, about
-# 6,000 tests 8 min with coverage, then about 11 minutes before the language server starts, and the
-# analysis. The heap peaked at 7 of 8 GB, in diagnostics; copy-paste detection took 6 GB. A run of
-# 340 minutes covers about 11 commits, against 2 to 3 a day upstream, so the P3M backlog of about 220
-# commits takes about three weeks to drain.
+# A commit takes about 15 minutes on a hosted runner (commit 5ba0b5f, 10 Dec 2026): build 2 min,
+# 5,704 tests 7 min with coverage, 45 s before the language server starts, and the analysis 5 min.
+# The heap peaked at 7 of 8 GB, in diagnostics; copy-paste detection took 6 GB. A run of 340 minutes
+# covers about 22 commits, against 2 to 3 a day upstream, so the P3M backlog of about 220 commits
+# takes about two weeks to drain. Until codiqo#94 the wait before the language server was about 11
+# minutes, and a commit took about 28 (1d323d8, 9 Dec).
 #
 # A Maven reactor of 184 modules, compiled for release 17. It pins no toolchain, so the default
 # JDK 26 runs Maven, the tests and the language server.
