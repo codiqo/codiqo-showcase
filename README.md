@@ -242,11 +242,12 @@ The Gradle case, chosen for its contributors rather than its build.
 
 The large Maven case: a reactor of 184 modules.
 
-- **About 28 minutes a commit on a hosted runner** (`1d323d8`, measured 9 Dec 2026): the build in 2
-  minutes, 5,983 tests with coverage in 8 (64 % of lines covered), then about 11 minutes before the
-  language server starts, and the analysis. The heap peaked at 7 of 8 GB, in diagnostics. A 340-minute
-  run covers about 11 commits, against 2 to 3 a day upstream, so the `P3M` backlog of about 220
-  commits takes about three weeks to drain.
+- **About 15 minutes a commit on a hosted runner** (`5ba0b5f`, measured 10 Dec 2026): the build in 2
+  minutes, 5,704 tests with coverage in 7, 45 seconds before the language server starts, and the
+  analysis in 5. The heap peaked at 7 of 8 GB, in diagnostics. A 340-minute run covers about 22
+  commits, against 2 to 3 a day upstream, so the `P3M` backlog of about 220 commits takes about two
+  weeks to drain. Until codiqo#94 the wait before the language server was about 11 minutes, and a
+  commit took about 28 (`1d323d8`, 9 Dec).
 - **JDK 26, the default.** Spring AI compiles for release 17 and pins no toolchain, so one entry
   covers the build, the tests and the language server.
 - **Copy-paste detection keeps identifiers** (`cpd-ignore-identifiers: false`). In local runs,
@@ -254,12 +255,13 @@ The large Maven case: a reactor of 184 modules.
   finished. On the hosted runner it took 6 GB in 2 seconds.
 - **Build cache off.** `.mvn/extensions.xml` enables `maven-build-cache-extension`, so the workflow
   passes `-Dmaven.build.cache.enabled=false` in `maven-opts` (see [Troubleshooting](#troubleshooting)).
-- **Enforcer skipped** (`-Denforcer.skip=true` in `maven-opts`). Until 31 Oct 2026 the POM names no
-  `maven-enforcer-plugin` version, so Maven takes the newest release, and codiqo's time machine pins
-  snapshots only. Today's 3.7.0, released 26 Oct, fails Spring AI's own rule that an
-  auto-configuration module's dependencies are all optional; upstream pinned 3.6.3 for that reason.
-  The enforcer checks the project's conventions, not what is built or tested. The first run
-  (`b0ce8cd`, 11 Sep) failed there and is recorded as a build failure.
+- **The enforcer runs as each commit's own build ran it.** Until 31 Oct 2026 the POM names no
+  `maven-enforcer-plugin` version, so Maven would take the newest release, and today's 3.7.0,
+  released 26 Oct, fails Spring AI's own rule that an auto-configuration module's dependencies are
+  all optional; upstream pinned 3.6.3 for that reason. codiqo's time machine resolves a plugin named
+  without a version to the newest release published before the commit (codiqo#93), so an older
+  commit runs 3.6.3. Until then the workflow skipped the enforcer, and the first run (`b0ce8cd`,
+  11 Sep) failed there and is recorded as a build failure.
 - **Its surefire argLine is a lone `${surefireArgLine}`** that the project never defines.
   `codiqo-maven-plugin` defines such a reference as empty before it appends its agents (codiqo#90);
   before that, every test JVM died with "The forked VM terminated without properly saying goodbye".
@@ -344,7 +346,7 @@ Two consequences worth internalising before the first run:
 | Commit killed with exit 137, or the job ends with exit 143 and "The runner has received a shutdown signal" | The kernel ran out of memory: the forked build, its concurrent test JVMs and the language server together exceeded the runner | Lower `maven-parallelism`, for example to `2` |
 | Job cancelled after 340 minutes | Backlog larger than one run's budget | Expected during a catch-up. It resumes on the next run |
 | Everything appears pending again | The commit index is keyed by branch name | `analyze-project.yml` reads the branch from the checkout, so the analysed repository's name is used rather than this repository's |
-| An older commit fails in a plugin its own build passed, such as an enforcer rule | The POM names no version for that plugin, so Maven runs today's newest release, and codiqo's time machine pins snapshots only | Skip the plugin with its own system property in `maven-opts` when it checks conventions rather than builds (`-Denforcer.skip=true`, as spring-ai does); otherwise narrow `commit-window` to commits after the project pinned it |
+| An older commit fails in a plugin its own build passed, such as an enforcer rule | The POM names no version for that plugin, and the time machine could not read when its releases were published, so Maven ran today's newest release. The log says `time-machine: ... resolves as Maven resolves it` and why | Skip the plugin with its own system property in `maven-opts` when it checks conventions rather than builds (`-Denforcer.skip=true`); otherwise narrow `commit-window` to commits after the project pinned it |
 | Green Maven builds, coverage zero on unchanged modules | The project's `.mvn/extensions.xml` enables `maven-build-cache-extension`, which restores a module without running its tests | `maven-opts: -Dmaven.build.cache.enabled=false`. It must be a system property in `maven-opts`: the forked build does not inherit `-D` user properties, and the extension reads the system property as its fallback |
 
 Logs for every run are uploaded as an artifact named `codiqo-logs-<project>`, kept for seven days, with
