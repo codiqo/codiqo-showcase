@@ -260,8 +260,8 @@ The large Maven case: a reactor of 184 modules.
   released 26 Oct, fails Spring AI's own rule that an auto-configuration module's dependencies are
   all optional; upstream pinned 3.6.3 for that reason. codiqo's time machine resolves a plugin named
   without a version to the newest release published before the commit (codiqo#93), so an older
-  commit runs 3.6.3. Until then the workflow skipped the enforcer, and the first run (`b0ce8cd`,
-  11 Sep) failed there and is recorded as a build failure.
+  commit runs 3.6.3. Until then the workflow skipped the enforcer. The first run (`b0ce8cd`, 11 Sep)
+  failed there and was recorded as a build failure; that commit has been analysed again since.
 - **Its surefire argLine is a lone `${surefireArgLine}`** that the project never defines.
   `codiqo-maven-plugin` defines such a reference as empty before it appends its agents (codiqo#90);
   before that, every test JVM died with "The forked VM terminated without properly saying goodbye".
