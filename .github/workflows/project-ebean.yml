@@ -1,7 +1,8 @@
 # Ebean ORM — https://github.com/ebean-orm/ebean
 #
 # JDK 25, chosen when 25 was codiqo-maven-plugin's floor. Ebean compiles to release 11 and upstream
-# CI tests on 21 alone. The plugin now requires only 21, so this could follow upstream; it stays on
+# CI tests on 21 alone. A commit's build needs only 21, since the action starts codiqo itself on its
+# own Java 25 JDK when the build's is older, so this could follow upstream; it stays on
 # 25 because that is the JDK this workflow has been verified on, and 25 still accepts --release 11 —
 # checked with javac before wiring this up. Ebean pins no toolchain of its own, so one entry covers
 # the build, the tests and the language server.
