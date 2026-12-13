@@ -111,8 +111,9 @@ jobs:
       - uses: codiqo/codiqo-action@main
         with:
           api-key: ${{ secrets.CODIQO_API_KEY }}
-          # 21 or newer: the plugin declares requiredJavaVersion 21, and Maven refuses to run a
-          # plugin whose prerequisite it cannot meet. It must also be able to build your project.
+          # The JDK your project builds on, 21 or newer: codiqo's test agent and Maven extensions
+          # run inside each commit's build. codiqo itself needs Java 25, and the action starts
+          # Maven on the Java 25 JDK it installs for the language server when this one is older.
           java-version: '21'
 ```
 
@@ -130,7 +131,7 @@ project, `analyze-project.yml` holding everything they share — and change four
       showcase-slug: commons-lang          # the Codiqo organization's slug: its page under codiqo.io/showcase/
       project: commons-lang                # names this project's runs and logs; letters, digits and dashes
       jdks: |                              # every toolchain version the project asks for;
-        26                                 # the one running Maven goes last, and must be 21+
+        26                                 # the one the build runs on goes last, and must be 21+
 ```
 
 ```yaml
@@ -162,8 +163,8 @@ only. No fork and no pull request can reach a secret.
 
 A worked example of what per-project tuning looks like, and why each line exists.
 
-- **One JDK, and it has to be 26.** Two constraints meet at that number, both above the 21
-  `codiqo-maven-plugin` requires: guava's modules bind `maven-toolchains-plugin` at JDK 26, and
+- **One JDK, and it has to be 26.** Two constraints meet at that number, both above the 21 a
+  commit's build needs and the 25 codiqo itself runs on: guava's modules bind `maven-toolchains-plugin` at JDK 26, and
   surefire selects `${surefire.toolchain.version}`, which defaults to the Maven JVM's own release.
   Installing `26` alone satisfies both, because `setup-java` both sets `JAVA_HOME` and registers
   the toolchain entry. Upstream CI runs Maven on 26 for the same reason.
@@ -188,8 +189,9 @@ A worked example of what per-project tuning looks like, and why each line exists
 The contrasting case: a project that needs almost nothing.
 
 - **JDK 25, chosen when it was the plugin's floor.** Ebean compiles to release 11 and upstream CI
-  tests on 21 alone. The plugin's `requiredJavaVersion` is now 21, so the workflow could follow
-  upstream; it stays on 25, the JDK it has been verified on, which still accepts `--release 11`. No
+  tests on 21 alone. A commit's build needs only 21, since the action starts codiqo itself on its
+  own Java 25 JDK when the build's is older, so the workflow could follow upstream; it stays on 25,
+  the JDK it has been verified on, which still accepts `--release 11`. No
   toolchain is pinned, so one entry covers everything.
 - **Docker is part of the build.** Five modules start containers through `ebean-test` — postgis,
   pgvector and a shared redis. A hosted runner provides it, and the image pulls are paid once per
@@ -207,7 +209,7 @@ The contrasting case: a project that needs almost nothing.
 
 The small case, and the one whose only trap is a module that builds the same sources twice.
 
-- **JDK 25, chosen when it was the plugin's floor** (the plugin now requires 21). Kryo compiles its
+- **JDK 25, chosen when it was the plugin's floor** (a commit's build now needs only 21). Kryo compiles its
   main sources for Java 8, builds upstream on 11 and tests on every LTS through 25 and on 27, so 25
   is one upstream already tests on. A full local build on Temurin 25 passed all 337 tests in about
   twenty seconds. No toolchain is pinned, so one entry covers everything.
@@ -286,8 +288,8 @@ policy, fixed on the action step, or an action default left alone.
 | `target-ref` | default branch | Ref to analyse. Must name a branch. |
 | `showcase-slug` | *required* | The Codiqo organization's slug, whose public page the run summary links. |
 | `project` | `showcase-slug` | Short name of the project, which keys the concurrency group and names the log artifact. Set it when the organization holds several projects, as `spring` does. |
-| `build-tool` | `maven` | `maven` or `gradle`. Under `gradle` the last JDK runs the project's wrapper. |
-| `jdks` | `26` | JDKs to install, one per line. All become toolchain entries; the **last** runs Maven, the tests and the language server, so it must be **21 or newer** — `codiqo-maven-plugin` declares `requiredJavaVersion` 21. |
+| `build-tool` | `maven` | `maven` or `gradle`. Under `gradle` the last JDK runs each commit's wrapper when it is Java 25 or newer and that Gradle supports it. Older than 25, Gradle starts on the language server's JDK and the build stays on the last JDK; when the commit's Gradle predates the last JDK, Gradle starts on the newest installed Java 25+ JDK it supports, and a project that declares no toolchain builds on that JDK. Listed commits on Gradle older than 9.1 are skipped with a warning; a branch head on one fails the run. |
+| `jdks` | `26` | JDKs to install, one per line. All become toolchain entries; the **last** builds and tests every commit (under `gradle`, see `build-tool` for the exception), so it must be **21 or newer**, since codiqo's test agent and Maven extensions run inside the build. codiqo itself needs Java 25: when the last entry is older, the action starts Maven, or Gradle, on the JDK it installs for the language server. |
 | `commit-window` | `P3M` | How far back to index. See [what bounds a run](#what-bounds-a-run). |
 | `max-commits-per-run` | *(empty: unbounded)* | Cap on commits per run. Empty takes every pending commit, oldest first. |
 | `per-commit-timeout` | `1h` | Deadline for one commit, build and analysis together. |
@@ -340,7 +342,8 @@ Two consequences worth internalising before the first run:
 |---|---|---|
 | Summary reports zero commits pending | Shallow clone: Codiqo skips any commit whose parent is missing locally | `fetch-depth: 0` on the checkout |
 | Analysis completes, every caller count is zero | The language server never imported the project | Read the import log in the run artifact. `fail-on-jdtls-error: true` turns this into a red run rather than a quiet zero |
-| `The plugin ... has unmet prerequisites: Required Java version 21` | The JDK running Maven is older than the plugin allows | Make the **last** entry in `jdks` 21 or newer |
+| `every commit would be built on Java N ... need Java 21 or newer` (Maven) or `the build JDK is Java N, but codiqo's test agent ... needs Java 21 or newer` (Gradle) | The **last** entry in `jdks` is older than Java 21. The message names `java-version`, which `analyze-project.yml` sets for you | Make the **last** entry in `jdks` 21 or newer |
+| `... so the commits cannot be indexed. Upgrade the project's Gradle wrapper to 9.1 or newer.` | The analysed branch's head pins a Gradle older than 9.1, which runs on no Java the codiqo Gradle plugin runs on | Analyse a branch whose head is on Gradle 9.1 or newer |
 | Build fails with no toolchain found for a JDK | The project pins a toolchain the runner does not have | List every version the project asks for in `jdks`, Maven's own last |
 | Killed during copy-paste detection at very high heap | The repository mirrors its own sources, so the tree matches against its copy | `maven-user-properties: codiqo.excludePaths=<tree>/**` |
 | Commit killed with exit 137, or the job ends with exit 143 and "The runner has received a shutdown signal" | The kernel ran out of memory: the forked build, its concurrent test JVMs and the language server together exceeded the runner | Lower `maven-parallelism`, for example to `2` |
