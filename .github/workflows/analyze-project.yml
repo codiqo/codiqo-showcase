@@ -39,18 +39,29 @@ on:
         description: >-
           JDKs to install, one per line. setup-java writes a toolchain entry for every one of them
           into ~/.m2/toolchains.xml, which is what a project pinning a toolchain needs in order to
-          build here; the LAST entry becomes JAVA_HOME and so runs Maven, the language server and
-          the tests. List every version the project's toolchains ask for, including the one Maven
-          itself should run on — and that last one must be 21 or newer, because codiqo-maven-plugin
-          declares requiredJavaVersion 21 and Maven refuses to execute a plugin it cannot satisfy.
+          build here; the LAST entry becomes JAVA_HOME, the JDK each commit is built and tested on
+          (under gradle with one exception, described at build-tool).
+          List every version the project's toolchains ask for, the build's own JDK last, and make
+          that one 21 or newer: codiqo's test agent and Maven extensions run inside each commit's
+          build. codiqo itself, both plugins and the language server, needs Java 25: when the last
+          entry is older, the action starts Maven, or each commit's Gradle, on the JDK it installs
+          for the language server (its jdtls-java-version, 25 by default) and still builds every
+          commit on the last entry.
         required: false
         type: string
         default: |
           26
       build-tool:
         description: >-
-          "maven" or "gradle". Under gradle the last JDK in jdks runs the project's own ./gradlew, so
-          it must be one that Gradle release accepts.
+          "maven" or "gradle". Under gradle the last JDK in jdks runs each commit's own ./gradlew
+          when it is Java 25 or newer and that commit's Gradle supports it. When it is older than
+          25, Gradle starts on the JDK the action installs for the language server, and a project
+          that declares no toolchain is still built on the last JDK. When the commit's Gradle
+          predates the last JDK, Gradle starts on the newest installed JDK of Java 25 or newer it
+          supports, and a project that declares no toolchain is built and tested on that JDK.
+          Listed commits on Gradle older than 9.1 are skipped with a warning, since the codiqo
+          Gradle plugin runs on no Java such a Gradle does; a branch head on one fails the run,
+          whose commits then cannot be indexed.
         required: false
         type: string
         default: 'maven'
@@ -237,7 +248,7 @@ jobs:
 
       # Installs every listed JDK and registers all of them in ~/.m2/toolchains.xml, which is what
       # a project pinning a toolchain (guava compiles against JDK 26) needs in order to build here.
-      # The last entry runs Maven, so it must satisfy codiqo-maven-plugin's requiredJavaVersion of 21.
+      # The last entry is the build's JDK, so it must be 21 or newer (see the jdks and build-tool inputs).
       # The Codiqo action's own JDK setup is disabled below so this one stands. The cache follows the
       # build tool: setup-java's maven cache fails the job on a repository without a pom.xml.
       - name: Set up JDKs
